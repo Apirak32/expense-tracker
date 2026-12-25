@@ -62,6 +62,11 @@
     .dark .glass-nav {
       background: rgba(15, 23, 42, 0.85);
     }
+    .sidebar-collapsed { width: 5rem !important; }
+    .sidebar-collapsed .nav-label,
+    .sidebar-collapsed .brand-text { display: none; }
+    .sidebar-collapsed .nav-btn { justify-content: center; padding-left: 0; padding-right: 0; }
+    .main-collapsed { padding-left: 5rem !important; }
     .tab-pane { display: none; animation: fadeUp 0.25s ease-out; }
     .tab-pane.active { display: block; }
     @keyframes fadeUp {
@@ -72,69 +77,72 @@
     ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.4); border-radius: 999px; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24 md:pb-8">
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-24 lg:pb-8">
 
-  <!-- Desktop Sidebar -->
-  <aside class="hidden md:flex flex-col fixed inset-y-0 left-0 w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 z-30 px-4 py-6">
-    <div class="flex items-center gap-3 px-2 mb-8">
-      <div class="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
-        <i data-lucide="wallet" class="w-5 h-5"></i>
-      </div>
-      <div>
-        <h1 class="font-bold text-lg leading-tight tracking-tight">กระเป๋าตังค์</h1>
-        <p class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">Personal Finance Pro</p>
-      </div>
+  <!-- Backdrop for narrow / split screens -->
+  <div id="sidebar-backdrop" onclick="setSidebarHidden(true)" class="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px] z-30 hidden lg:hidden"></div>
+
+  <!-- Collapsible Sidebar -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 z-40 px-3 py-5 flex flex-col transition-all duration-200 -translate-x-full lg:translate-x-0">
+    <div class="flex items-center justify-between gap-2 px-1.5 mb-7">
+      <button onclick="toggleSidebarCompact()" title="ย่อ/ขยายแถบ" class="flex items-center gap-2.5 min-w-0 text-left">
+        <div class="w-10 h-10 shrink-0 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div class="brand-text min-w-0">
+          <h1 class="font-bold text-base leading-tight truncate">กระเป๋าตังค์</h1>
+          <p class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 truncate">Personal Finance Pro</p>
+        </div>
+      </button>
+      <button onclick="setSidebarHidden(true)" title="ซ่อนแถบ" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+      </button>
     </div>
 
     <nav class="space-y-1.5 flex-1">
-      <button onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> ภาพรวม
+      <button onclick="switchTab('dashboard')" data-nav="dashboard" title="ภาพรวม" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i><span class="nav-label">ภาพรวม</span>
       </button>
-      <button onclick="switchTab('transactions')" data-nav="transactions" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
-        <i data-lucide="arrow-left-right" class="w-4 h-4"></i> รายการธุรกรรม
+      <button onclick="switchTab('transactions')" data-nav="transactions" title="รายการธุรกรรม" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+        <i data-lucide="arrow-left-right" class="w-4 h-4 shrink-0"></i><span class="nav-label">รายการธุรกรรม</span>
       </button>
-      <button onclick="switchTab('budgets')" data-nav="budgets" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
-        <i data-lucide="target" class="w-4 h-4"></i> งบประมาณ
+      <button onclick="switchTab('budgets')" data-nav="budgets" title="งบประมาณ" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+        <i data-lucide="target" class="w-4 h-4 shrink-0"></i><span class="nav-label">งบประมาณ</span>
       </button>
-      <button onclick="switchTab('settings')" data-nav="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
-        <i data-lucide="settings-2" class="w-4 h-4"></i> หมวดหมู่ & ข้อมูล
+      <button onclick="switchTab('settings')" data-nav="settings" title="หมวดหมู่ & ข้อมูล" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+        <i data-lucide="settings-2" class="w-4 h-4 shrink-0"></i><span class="nav-label">หมวดหมู่ &amp; ข้อมูล</span>
       </button>
     </nav>
 
     <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-      <button onclick="openModal()" class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-lg shadow-indigo-500/25 transition-all">
-        <i data-lucide="plus" class="w-4 h-4"></i> เพิ่มรายการใหม่
+      <button onclick="openModal()" title="เพิ่มรายการใหม่" class="nav-btn w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-lg shadow-indigo-500/25 transition-all">
+        <i data-lucide="plus" class="w-4 h-4 shrink-0"></i><span class="nav-label">เพิ่มรายการใหม่</span>
       </button>
-      <button onclick="toggleTheme()" class="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
-        <i data-lucide="moon" class="w-3.5 h-3.5 dark:hidden"></i>
-        <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block"></i>
-        <span id="theme-label">โหมดมืด</span>
+      <button onclick="toggleTheme()" title="สลับธีม" class="nav-btn w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+        <i data-lucide="moon" class="w-3.5 h-3.5 shrink-0 dark:hidden"></i>
+        <i data-lucide="sun" class="w-3.5 h-3.5 shrink-0 hidden dark:block"></i>
+        <span id="theme-label" class="nav-label">โหมดมืด</span>
       </button>
     </div>
   </aside>
 
   <!-- Main Content -->
-  <main class="md:pl-64 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 md:pt-8">
+  <main id="main-content" class="lg:pl-64 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 lg:pt-8 transition-all duration-200">
     <!-- Top Header -->
     <header class="flex items-center justify-between gap-3 mb-6">
-      <div class="flex items-center gap-2.5 md:hidden">
-        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="open-sidebar-btn" onclick="setSidebarHidden(false)" title="เปิดแถบเมนู" class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 shrink-0">
           <i data-lucide="wallet" class="w-4 h-4"></i>
-        </div>
-        <div>
-          <h1 class="font-bold text-base leading-tight">กระเป๋าตังค์</h1>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400" id="sync-status-mobile">เก็บในเครื่อง (Local)</p>
+        </button>
+        <div class="min-w-0">
+          <h2 class="text-lg lg:text-2xl font-bold tracking-tight truncate" id="page-title">ภาพรวมการเงิน</h2>
+          <p class="text-xs lg:text-sm text-slate-500 dark:text-slate-400 truncate" id="page-subtitle">ติดตามรายรับ-รายจ่ายและงบประมาณของคุณแบบเรียลไทม์</p>
         </div>
       </div>
 
-      <div class="hidden md:block">
-        <h2 class="text-2xl font-bold tracking-tight" id="page-title">ภาพรวมการเงิน</h2>
-        <p class="text-sm text-slate-500 dark:text-slate-400" id="page-subtitle">ติดตามรายรับ-รายจ่ายและงบประมาณของคุณแบบเรียลไทม์</p>
-      </div>
-
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <input type="month" id="month-filter" onchange="renderAll()" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
-        <button onclick="toggleTheme()" class="md:hidden p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
+        <button onclick="toggleTheme()" class="lg:hidden p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
           <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
           <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
         </button>
@@ -301,7 +309,7 @@
 
       <!-- Export & Backup -->
       <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
-        <h3 class="font-semibold text-base mb-1">การเก็บข้อมูล & สำรองข้อมูล</h3>
+        <h3 class="font-semibold text-base mb-1">การเก็บข้อมูล &amp; สำรองข้อมูล</h3>
         <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">ข้อมูลทั้งหมดถูกเก็บไว้ในเบราว์เซอร์ของเครื่องนี้ (Local Storage) เพื่อความเป็นส่วนตัวสูงสุด คุณสามารถส่งออกไฟล์เพื่อสำรองข้อมูลได้ตลอดเวลา</p>
         <div class="flex flex-wrap gap-2.5">
           <button onclick="exportCSV()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium">
@@ -323,7 +331,7 @@
   </main>
 
   <!-- Mobile Floating Bottom Nav -->
-  <nav class="md:hidden fixed bottom-4 inset-x-4 glass-nav border border-slate-200/80 dark:border-slate-700/80 rounded-2xl shadow-xl shadow-slate-900/10 px-2 py-2 flex items-center justify-around z-40">
+  <nav class="lg:hidden fixed bottom-4 inset-x-4 glass-nav border border-slate-200/80 dark:border-slate-700/80 rounded-2xl shadow-xl shadow-slate-900/10 px-2 py-2 flex items-center justify-around z-40">
     <button onclick="switchTab('dashboard')" data-nav="dashboard" class="m-nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-indigo-600 dark:text-indigo-400">
       <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
       <span class="text-[10px] font-medium">ภาพรวม</span>
@@ -386,8 +394,10 @@
 
   <script>
     const STORAGE_KEY = 'krataung_pro_data_v1';
+    const SIDEBAR_KEY = 'krataung_sidebar_state';
     let doughnutChart = null;
     let barChart = null;
+    let sidebarState = localStorage.getItem(SIDEBAR_KEY) || 'expanded'; // 'expanded' | 'compact' | 'hidden'
 
     const todayStr = new Date().toISOString().slice(0, 10);
     const currentMonthStr = todayStr.slice(0, 7);
@@ -424,6 +434,48 @@
 
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function applySidebarState() {
+      const sidebar = document.getElementById('sidebar');
+      const main = document.getElementById('main-content');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const openBtn = document.getElementById('open-sidebar-btn');
+      const isDesktop = window.innerWidth >= 1024;
+
+      sidebar.classList.remove('sidebar-collapsed', '-translate-x-full', 'translate-x-0');
+      main.classList.remove('main-collapsed', 'lg:pl-64');
+      backdrop.classList.add('hidden');
+
+      if (sidebarState === 'hidden') {
+        sidebar.classList.add('-translate-x-full');
+        openBtn.classList.remove('hidden');
+      } else if (sidebarState === 'compact') {
+        sidebar.classList.add('sidebar-collapsed', 'translate-x-0');
+        if (isDesktop) main.classList.add('main-collapsed');
+        openBtn.classList.add(isDesktop ? 'hidden' : 'flex');
+        if (!isDesktop) openBtn.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('translate-x-0');
+        if (isDesktop) {
+          main.classList.add('lg:pl-64');
+          openBtn.classList.add('hidden');
+        } else {
+          backdrop.classList.remove('hidden');
+          openBtn.classList.remove('hidden');
+        }
+      }
+      localStorage.setItem(SIDEBAR_KEY, sidebarState);
+    }
+
+    function toggleSidebarCompact() {
+      sidebarState = sidebarState === 'compact' ? 'expanded' : 'compact';
+      applySidebarState();
+    }
+
+    function setSidebarHidden(hidden) {
+      sidebarState = hidden ? 'hidden' : 'expanded';
+      applySidebarState();
     }
 
     function formatMoney(num) {
@@ -473,6 +525,7 @@
           ? 'm-nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-indigo-600 dark:text-indigo-400'
           : 'm-nav-btn flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-slate-500 dark:text-slate-400';
       });
+      if (window.innerWidth < 1024) setSidebarHidden(true);
       renderAll();
     }
 
@@ -497,7 +550,6 @@
       document.getElementById('stat-expense').textContent = formatMoney(expense);
       document.getElementById('savings-rate-badge').textContent = `ออม ${savingsRate}%`;
 
-      // Budget summary
       const limit = Number(state.totalBudget || 0);
       const pct = limit > 0 ? Math.min(100, Math.round((expense / limit) * 100)) : 0;
       const bar = document.getElementById('dash-budget-bar');
@@ -509,7 +561,6 @@
       const rem = limit - expense;
       document.getElementById('dash-budget-remaining').textContent = rem >= 0 ? `คงเหลือใช้ได้ ${formatMoney(rem)}` : `เกินงบไป ${formatMoney(Math.abs(rem))}`;
 
-      // Recent list
       const recent = [...txs].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
       const recentEl = document.getElementById('recent-list');
       recentEl.innerHTML = recent.length ? recent.map(t => {
@@ -534,6 +585,7 @@
       renderBudgets();
       renderSettings();
       renderCharts();
+      applySidebarState();
       lucide.createIcons();
     }
 
@@ -548,7 +600,7 @@
       const q = (document.getElementById('search-input').value || '').toLowerCase();
       const type = document.getElementById('filter-type').value;
       const catId = document.getElementById('filter-category').value;
-      let txs = getFilteredMonthTx().filter(t => {
+      const txs = getFilteredMonthTx().filter(t => {
         const c = getCat(t.categoryId);
         const matchQ = !q || (t.note || '').toLowerCase().includes(q) || c.name.toLowerCase().includes(q);
         const matchT = type === 'all' || t.type === type;
@@ -693,7 +745,6 @@
         });
       }
 
-      // 6 months bar chart
       const months = [];
       const base = new Date();
       for (let i = 5; i >= 0; i--) {
@@ -834,6 +885,7 @@
       }
     }
 
+    window.addEventListener('resize', applySidebarState);
     document.getElementById('month-filter').value = currentMonthStr;
     applyTheme();
     renderAll();
