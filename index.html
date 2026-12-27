@@ -1033,5 +1033,49 @@
   setTimeout(syncDayTotalsInDOM, 400);
 })();
 </script>
+  <script>
+(() => {
+  const container = document.getElementById('grouped-transactions');
+  if (!container) return;
+
+  function updateDaySummary() {
+    const groups = Array.from(container.children);
+    groups.forEach((group) => {
+      const header = group.querySelector('.day-group-header') || group.firstElementChild;
+      if (!header) return;
+
+      const textAll = group.textContent || '';
+      const headerText = header.textContent || '';
+      if (!/\d{4}-\d{2}-\d{2}/.test(headerText)) return;
+
+      // ดึงยอดรายจ่ายทุกรายการในกลุ่ม (ยกเว้นตัว badge สรุปของหัววันเอง)
+      let total = 0;
+      group.querySelectorAll('*').forEach((el) => {
+        if (el.children.length > 0) return;
+        if (el.classList?.contains('day-group-spent')) return;
+        const t = (el.textContent || '').trim();
+        const m = t.match(/^-฿([\d,]+(?:\.\d+)?)$/);
+        if (m) total += parseFloat(m[1].replace(/,/g, '')) || 0;
+      });
+
+      let badge = header.querySelector('.day-group-spent');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'day-group-spent';
+        header.appendChild(badge);
+      }
+      badge.textContent = `-฿${total.toLocaleString('th-TH')}`;
+    });
+  }
+
+  let timer;
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    timer = setTimeout(updateDaySummary, 60);
+  }).observe(container, { childList: true, subtree: true });
+
+  updateDaySummary();
+})();
+</script>
 </body>
 </html>
