@@ -1325,5 +1325,237 @@
   setTimeout(ensureInstallmentUI, 300);
 })();
 </script>
+  <script>
+(() => {
+  const STORAGE_KEY = 'krataung_installment_plans_v1';
+  const PAGE_ID = 'krataung-installment-page';
+  const NAV_ID = 'krataung-nav-installment';
+
+  const loadPlans = () => {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+    catch { return []; }
+  };
+  const savePlans = (plans) => localStorage.setItem(STORAGE_KEY, JSON.stringify(plans));
+
+  function calcRemainingDays(billingDay = 25) {
+    const now = new Date();
+    const day = Math.min(Math.max(Number(billingDay) || 25, 1), 28);
+    let target = new Date(now.getFullYear(), now.getMonth(), day);
+    if (now > target) target = new Date(now.getFullYear(), now.getMonth() + 1, day);
+    return Math.max(0, Math.ceil((target - now) / 86400000));
+  }
+
+  function findSidebarNav() {
+    const labels = ['ภาพรวม', 'รายการธุรกรรม', 'งบประมาณ', 'หมวดหมู่ & ข้อมูล'];
+    const candidates = Array.from(document.querySelectorAll('aside button, aside a, nav button, nav a, #sidebar button, #sidebar a'));
+    const matched = candidates.filter((el) => labels.some((t) => (el.textContent || '').trim().includes(t)));
+    if (!matched.length) return null;
+    return matched[matched.length - 1].parentElement;
+  }
+
+  function findMainContentArea() {
+    const grouped = document.getElementById('grouped-transactions');
+    if (grouped) {
+      let el = grouped.parentElement;
+      while (el && el.parentElement && el.parentElement !== document.body) {
+        if (el.tagName === 'MAIN' || el.className.includes('space-y') || el.className.includes('flex-1')) {
+          return el;
+        }
+        el = el.parentElement;
+      }
+      return grouped.parentElement;
+    }
+    return document.querySelector('main');
+  }
+
+  let installmentActive = false;
+
+  function setInstallmentMode(active) {
+    installmentActive = active;
+    const mainArea = findMainContentArea();
+    const page = document.getElementById(PAGE_ID);
+    const navBtn = document.getElementById(NAV_ID);
+
+    if (mainArea) {
+      Array.from(mainArea.children).forEach((child) => {
+        if (child.id === PAGE_ID) return;
+        if (active) {
+          if (child.dataset.prevDisplay === undefined) child.dataset.prevDisplay = child.style.display || '';
+          child.style.display = 'none';
+        } else if (child.dataset.prevDisplay !== undefined) {
+          child.style.display = child.dataset.prevDisplay;
+        }
+      });
+    }
+
+    if (page) page.style.display = active ? 'block' : 'none';
+
+    if (navBtn) {
+      navBtn.classList.toggle('bg-indigo-50', active);
+      navBtn.classList.toggle('text-indigo-700', active);
+      navBtn.classList.toggle('font-semibold', active);
+    }
+  }
+
+  function ensureInstallmentPage() {
+    const mainArea = findMainContentArea();
+    if (!mainArea) return;
+
+    let page = document.getElementById(PAGE_ID);
+    if (!page) {
+      page = document.createElement('section');
+      page.id = PAGE_ID;
+      page.style.display = 'none';
+      page.className = 'space-y-4';
+      page.innerHTML = `
+        <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/80 p-5 shadow-sm">
+          <div class="mb-4">
+            <h2 class="text-lg font-semibold text-slate-800 dark:text-slate-100">ผ่อนชำระ / สินค้า</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">แยกเฉพาะรายการผ่อนบัตรเครดิต ไม่ปะปนกับรายการธุรกรรมรายวัน</p>
+          </div>
+
+          <form id="inst-page-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 mb-5">
+            <input id="inst-p-card" required placeholder="บัตรเครดิต เช่น KBank" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" />
+            <input id="inst-p-item" required placeholder="ชื่อรายการ / สินค้า" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" />
+            <input id="inst-p-amount" required type="number" min="1" step="0.01" placeholder="ยอดรวม (บาท)" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" />
+            <select id="inst-p-months" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+              ${[1,2,3,4,5,6,7,8,9,10,12,15,18,24,36].map(m => `<option value="${m}">เหลือ ${m} เดือน</option>`).join('')}
+            </select>
+            <select id="inst-p-days" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+              <option value="auto">วันตัดรอบอัตโนมัติ</option>
+              ${[1,3,5,7,10,14,15,20,25,30].map(d => `<option value="${d}">อีก ${d} วัน</option>`).join('')}
+            </select>
+            <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2">
+              + เพิ่มผ่อน
+            </button>
+          </form>
+
+          <div id="inst-page-list" class="space-y-2.5"></div>
+        </div>
+      `;
+      mainArea.appendChild(page);
+
+      page.querySelector('#inst-page-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const card = document.getElementById('inst-p-card').value.trim();
+        const item = document.getElementById('inst-p-item').value.trim();
+        const amount = Number(document.getElementById('inst-p-amount').value) || 0;
+        const months = Number(document.getElementById('inst-p-months').value) || 1;
+        const daysVal = document.getElementById('inst-p-days').value;
+        if (!card || !item || amount <= 0) return;
+
+        const plans = loadPlans();
+        plans.unshift({
+          id: Date.now(),
+          card,
+          item,
+          amount,
+          months,
+          days: daysVal === 'auto' ? calcRemainingDays(25) : Number(daysVal),
+          isCustomDays: daysVal !== 'auto'
+        });
+        savePlans(plans);
+        e.target.reset();
+        renderInstallmentPageList();
+      });
+    }
+
+    renderInstallmentPageList();
+  }
+
+  function renderInstallmentPageList() {
+    const list = document.getElementById('inst-page-list');
+    if (!list) return;
+    const plans = loadPlans();
+
+    if (!plans.length) {
+      list.innerHTML = `<div class="text-sm text-slate-400 py-3">ยังไม่มีรายการผ่อนชำระ/สินค้า</div>`;
+      return;
+    }
+
+    list.innerHTML = plans.map((p) => {
+      const perMonth = p.months > 0 ? p.amount / p.months : p.amount;
+      const daysText = p.isCustomDays ? `${p.days} วัน` : `${calcRemainingDays(25)} วัน (ถึงรอบ)`;
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 px-4 py-3 text-sm">
+          <div>
+            <div class="font-semibold text-slate-800 dark:text-slate-100">${p.item} <span class="text-xs font-normal text-indigo-500">· ${p.card}</span></div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">
+              เหลือ <b>${p.months} เดือน</b> · <b>${daysText}</b> · เฉลี่ย ฿${perMonth.toLocaleString('th-TH', { maximumFractionDigits: 0 })}/เดือน
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-rose-600 dark:text-rose-400">฿${Number(p.amount).toLocaleString('th-TH')}</span>
+            <button data-dec="${p.id}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 text-xs">-1 เดือน</button>
+            <button data-del="${p.id}" class="rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 px-2 py-1 text-xs">ลบ</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    list.querySelectorAll('[data-dec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.dec);
+        savePlans(loadPlans().map((p) => p.id === id ? { ...p, months: Math.max(0, p.months - 1) } : p));
+        renderInstallmentPageList();
+      });
+    });
+
+    list.querySelectorAll('[data-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.dataset.del);
+        savePlans(loadPlans().filter((p) => p.id !== id));
+        renderInstallmentPageList();
+      });
+    });
+  }
+
+  function ensureSidebarNav() {
+    const navParent = findSidebarNav();
+    if (!navParent) return;
+
+    if (!document.getElementById(NAV_ID)) {
+      const btn = document.createElement('button');
+      btn.id = NAV_ID;
+      btn.type = 'button';
+      btn.className = 'w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition';
+      btn.innerHTML = `
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+          <line x1="2" y1="10" x2="22" y2="10"></line>
+        </svg>
+        <span>ผ่อนชำระ / สินค้า</span>
+      `;
+      btn.addEventListener('click', () => {
+        ensureInstallmentPage();
+        setInstallmentMode(true);
+      });
+      navParent.appendChild(btn);
+    }
+
+    // คืนหน้าเดิมอัตโนมัติเมื่อผู้ใช้กดเมนูอื่นใน Sidebar
+    navParent.querySelectorAll('button, a').forEach((el) => {
+      if (el.id === NAV_ID || el.dataset.instBound) return;
+      el.dataset.instBound = '1';
+      el.addEventListener('click', () => {
+        if (installmentActive) setTimeout(() => setInstallmentMode(false), 0);
+      });
+    });
+  }
+
+  function init() {
+    ensureSidebarNav();
+    ensureInstallmentPage();
+  }
+
+  new MutationObserver(() => {
+    ensureSidebarNav();
+    if (!installmentActive) ensureInstallmentPage();
+  }).observe(document.body, { childList: true, subtree: true });
+
+  window.addEventListener('DOMContentLoaded', init);
+  setTimeout(init, 300);
+})();
+</script>
 </body>
 </html>
