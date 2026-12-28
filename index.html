@@ -1551,5 +1551,88 @@
   setTimeout(init, 1200);
 })();
 </script>
+  <script>
+(() => {
+  const MOBILE_NAV_ID = 'krataung-mobile-nav-installment';
+  const PAGE_ID = 'krataung-installment-page';
+
+  function findMobileBottomBar() {
+    const labels = ['ภาพรวม', 'รายการ', 'งบประมาณ', 'ตั้งค่า'];
+    const items = Array.from(document.querySelectorAll('footer button, footer a, nav button, nav a, div[class*="fixed"] button, div[class*="fixed"] a'))
+      .filter((el) => {
+        const rect = el.getBoundingClientRect();
+        const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        return rect.top > window.innerHeight * 0.7 && labels.some((t) => text === t || text.startsWith(t));
+      });
+    if (!items.length) return null;
+    const settingsBtn = items.find((el) => (el.textContent || '').includes('ตั้งค่า'));
+    return {
+      parent: (settingsBtn || items[items.length - 1]).parentElement,
+      beforeEl: settingsBtn || null,
+      templateBtn: settingsBtn || items[items.length - 1]
+    };
+  }
+
+  function syncMobileInstallmentNav() {
+    const bar = findMobileBottomBar();
+    if (!bar || !bar.parent) return;
+
+    if (!document.getElementById(MOBILE_NAV_ID)) {
+      const btn = document.createElement('button');
+      btn.id = MOBILE_NAV_ID;
+      btn.type = 'button';
+      btn.className = 'flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0 px-1';
+      btn.innerHTML = `
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+          <line x1="2" y1="10" x2="22" y2="10"></line>
+        </svg>
+        <span>ผ่อนชำระ</span>
+      `;
+      btn.addEventListener('click', () => {
+        const desktopNav = document.getElementById('krataung-nav-installment');
+        if (desktopNav) {
+          desktopNav.click();
+        } else {
+          const page = document.getElementById(PAGE_ID);
+          if (page) page.style.display = 'block';
+        }
+        btn.classList.add('text-indigo-600');
+      });
+
+      if (bar.beforeEl) {
+        bar.parent.insertBefore(btn, bar.beforeEl);
+      } else {
+        bar.parent.appendChild(btn);
+      }
+    }
+
+    bar.parent.querySelectorAll('button, a').forEach((el) => {
+      if (el.id === MOBILE_NAV_ID || el.dataset.mInstBound) return;
+      el.dataset.mInstBound = '1';
+      el.addEventListener('click', () => {
+        const mobileBtn = document.getElementById(MOBILE_NAV_ID);
+        if (mobileBtn) mobileBtn.classList.remove('text-indigo-600');
+        const page = document.getElementById(PAGE_ID);
+        if (page && !el.textContent.includes('ผ่อนชำระ')) {
+          page.style.display = 'none';
+          const main = document.querySelector('main');
+          if (main) {
+            Array.from(main.children).forEach((child) => {
+              if (child.id !== PAGE_ID && child.dataset.prevDisplay !== undefined) {
+                child.style.display = child.dataset.prevDisplay;
+              }
+            });
+          }
+        }
+      });
+    });
+  }
+
+  new MutationObserver(syncMobileInstallmentNav).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('DOMContentLoaded', syncMobileInstallmentNav);
+  setTimeout(syncMobileInstallmentNav, 400);
+})();
+</script>
 </body>
 </html>
