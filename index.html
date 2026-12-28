@@ -1325,7 +1325,7 @@
   setTimeout(ensureInstallmentUI, 300);
 })();
 </script>
-  <script>
+ <script>
 (() => {
   const STORAGE_KEY = 'krataung_installment_plans_v1';
   const PAGE_ID = 'krataung-installment-page';
@@ -1345,39 +1345,38 @@
     return Math.max(0, Math.ceil((target - now) / 86400000));
   }
 
-  function findSidebarNav() {
-    const labels = ['ภาพรวม', 'รายการธุรกรรม', 'งบประมาณ', 'หมวดหมู่ & ข้อมูล'];
-    const candidates = Array.from(document.querySelectorAll('aside button, aside a, nav button, nav a, #sidebar button, #sidebar a'));
-    const matched = candidates.filter((el) => labels.some((t) => (el.textContent || '').trim().includes(t)));
-    if (!matched.length) return null;
-    return matched[matched.length - 1].parentElement;
+  function findLastNavItem() {
+    const targets = ['หมวดหมู่ & ข้อมูล', 'งบประมาณ', 'รายการธุรกรรม', 'ภาพรวม'];
+    const els = Array.from(document.querySelectorAll('aside button, aside a, nav button, nav a, #sidebar button, #sidebar a'));
+    for (const label of targets) {
+      const found = els.find((el) => (el.textContent || '').replace(/\s+/g, ' ').trim().includes(label));
+      if (found) return found;
+    }
+    return null;
   }
 
-  function findMainContentArea() {
-    const grouped = document.getElementById('grouped-transactions');
-    if (grouped) {
-      let el = grouped.parentElement;
-      while (el && el.parentElement && el.parentElement !== document.body) {
-        if (el.tagName === 'MAIN' || el.className.includes('space-y') || el.className.includes('flex-1')) {
-          return el;
-        }
-        el = el.parentElement;
-      }
-      return grouped.parentElement;
+  function findMainContainer() {
+    const byId = document.getElementById('grouped-transactions');
+    if (byId) {
+      const main = byId.closest('main');
+      if (main) return main;
     }
-    return document.querySelector('main');
+    const main = document.querySelector('main');
+    if (main) return main;
+    const overview = Array.from(document.querySelectorAll('h1, h2')).find((h) => (h.textContent || '').includes('ภาพรวมการเงิน'));
+    return overview ? overview.closest('div[class*="flex-1"]') || overview.parentElement : null;
   }
 
   let installmentActive = false;
 
   function setInstallmentMode(active) {
     installmentActive = active;
-    const mainArea = findMainContentArea();
+    const main = findMainContainer();
     const page = document.getElementById(PAGE_ID);
     const navBtn = document.getElementById(NAV_ID);
 
-    if (mainArea) {
-      Array.from(mainArea.children).forEach((child) => {
+    if (main) {
+      Array.from(main.children).forEach((child) => {
         if (child.id === PAGE_ID) return;
         if (active) {
           if (child.dataset.prevDisplay === undefined) child.dataset.prevDisplay = child.style.display || '';
@@ -1395,72 +1394,6 @@
       navBtn.classList.toggle('text-indigo-700', active);
       navBtn.classList.toggle('font-semibold', active);
     }
-  }
-
-  function ensureInstallmentPage() {
-    const mainArea = findMainContentArea();
-    if (!mainArea) return;
-
-    let page = document.getElementById(PAGE_ID);
-    if (!page) {
-      page = document.createElement('section');
-      page.id = PAGE_ID;
-      page.style.display = 'none';
-      page.className = 'space-y-4';
-      page.innerHTML = `
-        <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/80 p-5 shadow-sm">
-          <div class="mb-4">
-            <h2 class="text-lg font-semibold text-slate-800 dark:text-slate-100">ผ่อนชำระ / สินค้า</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">แยกเฉพาะรายการผ่อนบัตรเครดิต ไม่ปะปนกับรายการธุรกรรมรายวัน</p>
-          </div>
-
-          <form id="inst-page-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 mb-5">
-            <input id="inst-p-card" required placeholder="บัตรเครดิต เช่น KBank" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" />
-            <input id="inst-p-item" required placeholder="ชื่อรายการ / สินค้า" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" />
-            <input id="inst-p-amount" required type="number" min="1" step="0.01" placeholder="ยอดรวม (บาท)" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" />
-            <select id="inst-p-months" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
-              ${[1,2,3,4,5,6,7,8,9,10,12,15,18,24,36].map(m => `<option value="${m}">เหลือ ${m} เดือน</option>`).join('')}
-            </select>
-            <select id="inst-p-days" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
-              <option value="auto">วันตัดรอบอัตโนมัติ</option>
-              ${[1,3,5,7,10,14,15,20,25,30].map(d => `<option value="${d}">อีก ${d} วัน</option>`).join('')}
-            </select>
-            <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2">
-              + เพิ่มผ่อน
-            </button>
-          </form>
-
-          <div id="inst-page-list" class="space-y-2.5"></div>
-        </div>
-      `;
-      mainArea.appendChild(page);
-
-      page.querySelector('#inst-page-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const card = document.getElementById('inst-p-card').value.trim();
-        const item = document.getElementById('inst-p-item').value.trim();
-        const amount = Number(document.getElementById('inst-p-amount').value) || 0;
-        const months = Number(document.getElementById('inst-p-months').value) || 1;
-        const daysVal = document.getElementById('inst-p-days').value;
-        if (!card || !item || amount <= 0) return;
-
-        const plans = loadPlans();
-        plans.unshift({
-          id: Date.now(),
-          card,
-          item,
-          amount,
-          months,
-          days: daysVal === 'auto' ? calcRemainingDays(25) : Number(daysVal),
-          isCustomDays: daysVal !== 'auto'
-        });
-        savePlans(plans);
-        e.target.reset();
-        renderInstallmentPageList();
-      });
-    }
-
-    renderInstallmentPageList();
   }
 
   function renderInstallmentPageList() {
@@ -1486,8 +1419,8 @@
           </div>
           <div class="flex items-center gap-2">
             <span class="font-semibold text-rose-600 dark:text-rose-400">฿${Number(p.amount).toLocaleString('th-TH')}</span>
-            <button data-dec="${p.id}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 text-xs">-1 เดือน</button>
-            <button data-del="${p.id}" class="rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 px-2 py-1 text-xs">ลบ</button>
+            <button type="button" data-dec="${p.id}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 text-xs">-1 เดือน</button>
+            <button type="button" data-del="${p.id}" class="rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 px-2 py-1 text-xs">ลบ</button>
           </div>
         </div>
       `;
@@ -1510,15 +1443,76 @@
     });
   }
 
+  function ensureInstallmentPage() {
+    const main = findMainContainer();
+    if (!main || document.getElementById(PAGE_ID)) return;
+
+    const page = document.createElement('section');
+    page.id = PAGE_ID;
+    page.style.display = 'none';
+    page.className = 'space-y-4';
+    page.innerHTML = `
+      <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/80 p-5 shadow-sm">
+        <div class="mb-4">
+          <h2 class="text-lg font-semibold text-slate-800 dark:text-slate-100">ผ่อนชำระ / สินค้า</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">แยกเฉพาะรายการผ่อนบัตรเครดิต ไม่ปะปนกับรายการธุรกรรมรายวัน</p>
+        </div>
+        <form id="inst-page-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 mb-5">
+          <input id="inst-p-card" required placeholder="บัตรเครดิต เช่น KBank" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" />
+          <input id="inst-p-item" required placeholder="ชื่อรายการ / สินค้า" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" />
+          <input id="inst-p-amount" required type="number" min="1" step="0.01" placeholder="ยอดรวม (บาท)" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-sm" />
+          <select id="inst-p-months" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+            ${[1,2,3,4,5,6,7,8,9,10,12,15,18,24,36].map(m => `<option value="${m}">เหลือ ${m} เดือน</option>`).join('')}
+          </select>
+          <select id="inst-p-days" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+            <option value="auto">วันตัดรอบอัตโนมัติ</option>
+            ${[1,3,5,7,10,14,15,20,25,30].map(d => `<option value="${d}">อีก ${d} วัน</option>`).join('')}
+          </select>
+          <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2">+ เพิ่มผ่อน</button>
+        </form>
+        <div id="inst-page-list" class="space-y-2.5"></div>
+      </div>
+    `;
+    main.appendChild(page);
+
+    page.querySelector('#inst-page-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const card = document.getElementById('inst-p-card').value.trim();
+      const item = document.getElementById('inst-p-item').value.trim();
+      const amount = Number(document.getElementById('inst-p-amount').value) || 0;
+      const months = Number(document.getElementById('inst-p-months').value) || 1;
+      const daysVal = document.getElementById('inst-p-days').value;
+      if (!card || !item || amount <= 0) return;
+
+      const plans = loadPlans();
+      plans.unshift({
+        id: Date.now(),
+        card,
+        item,
+        amount,
+        months,
+        days: daysVal === 'auto' ? calcRemainingDays(25) : Number(daysVal),
+        isCustomDays: daysVal !== 'auto'
+      });
+      savePlans(plans);
+      e.target.reset();
+      renderInstallmentPageList();
+    });
+
+    renderInstallmentPageList();
+  }
+
   function ensureSidebarNav() {
-    const navParent = findSidebarNav();
-    if (!navParent) return;
+    const lastItem = findLastNavItem();
+    if (!lastItem) return;
+    const parent = lastItem.parentElement;
+    if (!parent) return;
 
     if (!document.getElementById(NAV_ID)) {
       const btn = document.createElement('button');
       btn.id = NAV_ID;
       btn.type = 'button';
-      btn.className = 'w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition';
+      btn.className = lastItem.className;
       btn.innerHTML = `
         <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="2" y="5" width="20" height="14" rx="2"></rect>
@@ -1530,11 +1524,10 @@
         ensureInstallmentPage();
         setInstallmentMode(true);
       });
-      navParent.appendChild(btn);
+      lastItem.insertAdjacentElement('afterend', btn);
     }
 
-    // คืนหน้าเดิมอัตโนมัติเมื่อผู้ใช้กดเมนูอื่นใน Sidebar
-    navParent.querySelectorAll('button, a').forEach((el) => {
+    parent.querySelectorAll('button, a').forEach((el) => {
       if (el.id === NAV_ID || el.dataset.instBound) return;
       el.dataset.instBound = '1';
       el.addEventListener('click', () => {
@@ -1554,7 +1547,8 @@
   }).observe(document.body, { childList: true, subtree: true });
 
   window.addEventListener('DOMContentLoaded', init);
-  setTimeout(init, 300);
+  setTimeout(init, 400);
+  setTimeout(init, 1200);
 })();
 </script>
 </body>
